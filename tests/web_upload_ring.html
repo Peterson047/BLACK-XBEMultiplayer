@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Native WebGPU upload ring verification</title>
+<script type="module">
+window.ringResult={status:'pending'};
+try {
+ const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});
+ if(!adapter||adapter.info.isFallbackAdapter)throw new Error('Hardware WebGPU adapter required');
+ const device=await adapter.requestDevice();
+ device.addEventListener('uncapturederror',event=>window.ringResult={status:'failed',message:event.error.message});
+ const {default:createRuntime}=await import('./upload-ring.mjs');
+ const runtime=await createRuntime({preinitializedWebGPUDevice:device});runtime._black_test_ring();
+ const deadline=performance.now()+10000;
+ while(!runtime._black_test_ring_status()&&performance.now()<deadline)await new Promise(resolve=>setTimeout(resolve,10));
+ if(runtime._black_test_ring_status()!==1)throw new Error('GPU upload data mismatch or timeout: '+runtime._black_test_ring_status());
+ if(window.ringResult.status!=='failed')window.ringResult={status:'passed',vendor:adapter.info.vendor};
+} catch(error){window.ringResult={status:'failed',message:String(error.stack||error)};}
+</script>

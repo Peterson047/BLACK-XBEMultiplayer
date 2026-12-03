@@ -1,0 +1,54 @@
+# systemd unit for the BLACK TDM dedicated server (example).
+# Copy to /etc/systemd/system/, set User and the paths, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now black-server
+#
+# Run it as its own account with no shell and no sudo (not the SSH user):
+#   sudo useradd --system --home /opt/BLACK-Coop --shell /usr/sbin/nologin black
+# The sandbox below lets the process write only its logs and the folder of
+# the executable (its logs/, hdd_host/ and black.toml live there).
+[Unit]
+Description=BLACK TDM dedicated server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=black
+# admins in the group can use server/cmd.sh and read the logs
+Group=black
+WorkingDirectory=/opt/BLACK-Coop
+Environment=SERVER_FOREGROUND=1
+# SERVER_VERBOSE=1 logs every room, event and shot: for a test session, not
+# for a server that stays up (the live log is not rotated while it runs).
+#Environment=SERVER_VERBOSE=1
+ExecStart=/opt/BLACK-Coop/server/run.sh 1508 "BLACK Dedicated"
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+# "-": a path that does not exist does not stop the unit
+ReadWritePaths=-/opt/BLACK-Coop/server -/opt/BLACK-Coop/out/build/release
+# The server lives under /opt here; with it under a home folder, use
+# ProtectHome=read-only plus that folder in ReadWritePaths instead.
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+UMask=0007
+MemoryMax=2G
+TasksMax=128
+# Not MemoryDenyWriteExecute: the shader compiler and lavapipe generate code at run time.
+
+[Install]
+WantedBy=multi-user.target

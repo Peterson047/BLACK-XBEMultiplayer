@@ -1,0 +1,143 @@
+# Complete 0.5/0.6 candidate, isolated from the previous live server and web project.
+name: ${BLACK_COMPOSE_PROJECT:?set BLACK_COMPOSE_PROJECT}
+x-f4-environment: &f4-environment
+  BLACK_ENV: production
+  DATABASE_URL: ${BLACK_DATABASE_URL:?set BLACK_DATABASE_URL}
+  BLACK_DATA_ENCRYPTION_KEY: ${BLACK_DATA_ENCRYPTION_KEY:?set BLACK_DATA_ENCRYPTION_KEY}
+  BLACK_PUBLIC_URL: ${BLACK_PUBLIC_URL:?set BLACK_PUBLIC_URL}
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+services:
+  native:
+    <<: *hardening
+    build: {context: ../.., dockerfile: deploy/release/Dockerfile.native}
+    image: ${BLACK_NATIVE_IMAGE:?set BLACK_NATIVE_IMAGE}
+    environment:
+      BLACK_HDD_NAME: /state/hdd
+      BLACK_SERVER_TICK: "60"
+      SDL_AUDIODRIVER: dummy
+      BLACK_CONTROL_DIRECTORY: /control
+      BLACK_SERVER_ID: ${BLACK_SERVER_ID:?set BLACK_SERVER_ID}
+      BLACK_SERVER_INSTANCE_ID: ${BLACK_SERVER_INSTANCE_ID:?set BLACK_SERVER_INSTANCE_ID}
+    volumes:
+      - ${BLACK_XBE_PATH:?set BLACK_XBE_PATH}:/app/native/assets/default.xbe:ro
+      - ${BLACK_ISO_PATH:?set BLACK_ISO_PATH}:/app/native/assets/Black.iso:ro
+      - ${BLACK_STATE_PATH:?set BLACK_STATE_PATH}:/state
+      - ${BLACK_STATE_PATH:?set BLACK_STATE_PATH}/control:/control
+    command: ["--tdm", "--host", "1508", "--dedicated", "--server-config", "/state/config/server.toml", "--console", "/state/console.fifo"]
+    group_add: ["${BLACK_ISO_GID:-33}", "10003"]
+    tmpfs: ["/tmp:uid=10002,gid=10002,mode=0700"]
+    networks: [front]
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 128
+    healthcheck:
+      test: [CMD, python3, /app/native/server/query.py, "127.0.0.1:1508"]
+      interval: 15s
+      timeout: 4s
+      start_period: 60s
+      retries: 5
+  bridge:
+    <<: *hardening
+    build: {context: ../.., dockerfile: deploy/web/Dockerfile.bridge}
+    image: ${BLACK_BRIDGE_IMAGE:?set BLACK_BRIDGE_IMAGE}
+    depends_on:
+      native: {condition: service_healthy}
+      api: {condition: service_healthy}
+    environment:
+      BLACK_WEB_ORIGINS: ${BLACK_PUBLIC_ORIGIN:?set BLACK_PUBLIC_ORIGIN}
+      BLACK_UDP_UPSTREAM: native
+      BLACK_UDP_PORT: "1508"
+      BLACK_BRIDGE_MAX_CLIENTS: "64"
+      BLACK_BRIDGE_REQUIRE_AUTH: "1"
+      BLACK_BRIDGE_TICKET_SECRET: ${BLACK_BRIDGE_TICKET_SECRET:?set BLACK_BRIDGE_TICKET_SECRET}
+      BLACK_SERVER_ID: ${BLACK_SERVER_ID:?set BLACK_SERVER_ID}
+      BLACK_SERVER_INSTANCE_ID: ${BLACK_SERVER_INSTANCE_ID:?set BLACK_SERVER_INSTANCE_ID}
+      BLACK_CONTROL_PLANE_URL: http://api:8000
+      BLACK_SERVER_SERVICE_SECRET: ${BLACK_SERVER_SERVICE_SECRET:?set BLACK_SERVER_SERVICE_SECRET}
+      BLACK_COOP_SERVER_ID: ${BLACK_COOP_SERVER_ID:?set BLACK_COOP_SERVER_ID}
+      BLACK_COOP_SERVER_INSTANCE_ID: ${BLACK_COOP_SERVER_INSTANCE_ID:?set BLACK_COOP_SERVER_INSTANCE_ID}
+      BLACK_COOP_SERVER_SERVICE_SECRET: ${BLACK_COOP_SERVER_SERVICE_SECRET:?set BLACK_COOP_SERVER_SERVICE_SECRET}
+      BLACK_CONTROL_AGENT_BIND: 0.0.0.0
+      BLACK_CONTROL_AGENT_PORT: "8777"
+      BLACK_CONTROL_AGENT_SECRET: ${BLACK_CONTROL_AGENT_SECRET:?set BLACK_CONTROL_AGENT_SECRET}
+      BLACK_CONTROL_DIRECTORY: /control
+      BLACK_NATIVE_CONFIG: /native-config/server.toml
+      BLACK_GATEWAY_EVENT_DIRECTORY: /gateway-events
+    volumes:
+      - ${BLACK_STATE_PATH:?set BLACK_STATE_PATH}/control:/control
+      - ${BLACK_STATE_PATH:?set BLACK_STATE_PATH}/config:/native-config:ro
+      - ${BLACK_STATE_PATH:?set BLACK_STATE_PATH}/gateway-events:/gateway-events
+    group_add: ["10003"]
+    tmpfs: ["/tmp:uid=10001,gid=10001,mode=0700"]
+    networks: [front]
+    mem_limit: 128m
+    pids_limit: 64
+  web:
+    <<: *hardening
+    build: {context: ../.., dockerfile: deploy/web/Dockerfile.web}
+    image: ${BLACK_WEB_IMAGE:?set BLACK_WEB_IMAGE}
+    depends_on: [bridge, api]
+    environment:
+      BLACK_DISC_ACCESS: ${BLACK_DISC_ACCESS:-private}
+      BLACK_DISC_ALLOW: ${BLACK_DISC_ALLOW:-}
+      BLACK_TRUSTED_PROXY: ${BLACK_TRUSTED_PROXY:-172.16.0.0/12}
+      BLACK_CONTROL_PLANE_UPSTREAM: api:8000
+    ports: ["127.0.0.1:${BLACK_WEB_PORT:?set an unused BLACK_WEB_PORT}:8080"]
+    volumes: ["${BLACK_ISO_PATH:?set BLACK_ISO_PATH}:/srv/disc/Black.iso:ro"]
+    group_add: ["${BLACK_ISO_GID:-33}"]
+    tmpfs:
+      - /tmp:uid=101,gid=101,mode=0700
+      - /etc/nginx/conf.d:uid=101,gid=101,mode=0755
+    networks: [edge, front]
+    mem_limit: 256m
+    pids_limit: 128
+  api:
+    <<: *hardening
+    build: {context: ../.., dockerfile: deploy/release/Dockerfile.control-plane}
+    image: ${BLACK_CONTROL_PLANE_IMAGE:?set BLACK_CONTROL_PLANE_IMAGE}
+    environment: &api-environment
+      <<: *f4-environment
+      BLACK_JWT_SECRET: ${BLACK_JWT_SECRET:?set BLACK_JWT_SECRET}
+      BLACK_ADMIN_JWT_SECRET: ${BLACK_ADMIN_JWT_SECRET:?set BLACK_ADMIN_JWT_SECRET}
+      BLACK_BRIDGE_TICKET_SECRET: ${BLACK_BRIDGE_TICKET_SECRET:?set BLACK_BRIDGE_TICKET_SECRET}
+      BLACK_WEB_ORIGINS: ${BLACK_PUBLIC_ORIGIN:?set BLACK_PUBLIC_ORIGIN}
+      BLACK_CONTROL_AGENT_URL: http://bridge:8777
+      BLACK_CONTROL_AGENT_SECRET: ${BLACK_CONTROL_AGENT_SECRET:?set BLACK_CONTROL_AGENT_SECRET}
+      BLACK_SERVER_ID: ${BLACK_SERVER_ID:?set BLACK_SERVER_ID}
+      BLACK_SERVER_INSTANCE_ID: ${BLACK_SERVER_INSTANCE_ID:?set BLACK_SERVER_INSTANCE_ID}
+      BLACK_SERVER_SERVICE_SECRET: ${BLACK_SERVER_SERVICE_SECRET:?set BLACK_SERVER_SERVICE_SECRET}
+      BLACK_COOP_SERVER_ID: ${BLACK_COOP_SERVER_ID:?set BLACK_COOP_SERVER_ID}
+      BLACK_COOP_SERVER_INSTANCE_ID: ${BLACK_COOP_SERVER_INSTANCE_ID:?set BLACK_COOP_SERVER_INSTANCE_ID}
+      BLACK_COOP_SERVER_SERVICE_SECRET: ${BLACK_COOP_SERVER_SERVICE_SECRET:?set BLACK_COOP_SERVER_SERVICE_SECRET}
+    networks: [front, control_egress]
+    tmpfs: ["/tmp:uid=10004,gid=10004,mode=0700"]
+    mem_limit: 256m
+    pids_limit: 96
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+  outbox:
+    <<: *hardening
+    image: ${BLACK_CONTROL_PLANE_IMAGE:?set BLACK_CONTROL_PLANE_IMAGE}
+    depends_on: {api: {condition: service_healthy}}
+    entrypoint: [python, -m, server.control_plane.outbox_worker]
+    environment:
+      <<: *f4-environment
+      BLACK_OUTBOX_SERVER_IDS: ${BLACK_SERVER_ID:?set BLACK_SERVER_ID},${BLACK_COOP_SERVER_ID:?set BLACK_COOP_SERVER_ID}
+    networks: [control_egress]
+    tmpfs: ["/tmp:uid=10004,gid=10004,mode=0700"]
+    mem_limit: 192m
+    pids_limit: 64
+networks:
+  edge: {}
+  front: {internal: true}
+  control_egress: {}

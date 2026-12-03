@@ -1,0 +1,8 @@
+# Compresses and expires old server logs (server/maintain-logs.sh); daily by black-logs.timer.
+[Unit]
+Description=BLACK server log maintenance
+
+[Service]
+Type=oneshot
+User=black
+ExecStart=/opt/BLACK-Coop/server/maintain-logs.sh

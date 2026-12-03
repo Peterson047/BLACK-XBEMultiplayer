@@ -1,0 +1,45 @@
+{
+  "comment": "Quaternius Universal Animation Library (CC0, Rigify DEF- bones; T pose, front +z, .L on +x) -> the soldier's bones (src/game/coop_anim_pure.h). The fingers are not driven.",
+  "hips": "DEF-hips",
+  "yaw_degrees": 0,
+  "feet": [
+    "DEF-foot.R",
+    "DEF-foot.L"
+  ],
+  "once": [
+    "pistol_reload",
+    "pistol_shoot",
+    "death",
+    "jump_start",
+    "jump_land"
+  ],
+  "bones": {
+    "DEF-hips": 1,
+    "DEF-spine.001": 5,
+    "DEF-spine.002": 8,
+    "DEF-spine.003": 11,
+    "DEF-neck": 14,
+    "DEF-head": 15,
+    "DEF-thigh.R": 3,
+    "DEF-shin.R": 6,
+    "DEF-foot.R": 9,
+    "DEF-toe.R": 12,
+    "DEF-thigh.L": 4,
+    "DEF-shin.L": 7,
+    "DEF-foot.L": 10,
+    "DEF-toe.L": 13,
+    "DEF-shoulder.R": 16,
+    "DEF-upper_arm.R": 19,
+    "DEF-forearm.R": 21,
+    "DEF-hand.R": 23,
+    "DEF-shoulder.L": 17,
+    "DEF-upper_arm.L": 20,
+    "DEF-forearm.L": 22,
+    "DEF-hand.L": 24
+  },
+  "comment_speeds": "The loops are made in place; the speeds (metres a second, after --rename) of the ones whose planted foot is too short to measure.",
+  "speeds": {
+    "run_fwd": 3.4,
+    "sprint_fwd": 5.6
+  }
+}

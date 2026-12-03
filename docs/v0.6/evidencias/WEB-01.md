@@ -1,0 +1,44 @@
+# WEB-01 / WEB-02 — Cache OPFS da ISO, migração segura e teardown web
+
+- **ID / executor / data e fuso:** `WEB-01` e `WEB-02` / `worker_web01_r1` (pesquisa: `explorer_web_r1`; revisão independente: `reviewer_web_r1`; auditoria: `auditor_r1`; polimentos finais e fechamento: coordenador `8c8a2a2b`) / `22–23/11/2026, America/Sao_Paulo`
+- **Base HEAD / branch / worktree:** `bf09d85` / `codex/v0.6` / `/home/peterson/.codex/worktrees/b21f/BLACK-Coop`
+- **Objetivo e critérios aceitos:** Preservar leitura de blocos em cache OPFS após falha de gravação/quota, corrigir migração sem perda de dados ou conflito multi-aba, eliminar loop de entrada/retry com `lastFile` obsoleto e garantir limpeza de workers, saves e AudioWorklet entre reinícios.
+- **Arquivos reservados e alterações herdadas preservadas:**
+  - Alterados/criados: `web/remote-disc.mjs`, `web/app.mjs`, `web/native-game-worker.mjs`, `web/saves.mjs`, `web/black-audio-processor.mjs`, `web/index.html`, `tests/test_web_disc_cache.mjs`.
+  - Todas as alterações herdadas em `web/i18n.mjs`, `web/build-boot.py`, `web/multiplayer.mjs` e `web/game-worker.mjs` foram preservadas sem conflito.
+- **O que mudou / por quê:**
+  - `web/remote-disc.mjs`:
+    - Separado `disk` (handle OPFS de leitura) de `writable` (flag de gravação), com fallback `{ create: false }` se `{ create: true }` falhar por quota/permissão — blocos já cacheados continuam sendo lidos do OPFS sem novo download.
+    - Erros transitórios de contenção (`NoModificationAllowedError`, `InvalidStateError`, `AbortError`) mantêm `writable = true`; erros permanentes desativam apenas gravação (`writable = false`) preservando leitura.
+    - Exportados `discCacheName` e `adoptOldDiscCopies`; adquirido Web Lock compartilhado `black-disc-use:<cacheName>` **antes** de criar/abrir o diretório OPFS (polimento da revisão `reviewer_web_r1`), e Web Lock exclusivo não-bloqueante (`ifAvailable: true`) em `adoptOldDiscCopies`, garantindo que nenhuma aba/worker remova um cache ativo.
+    - Migração valida `existing.size === blockSize(index)` (substitui alvos corrompidos de 0 bytes), valida `typeof fileHandle.move === 'function'`, contabiliza `failedMoves`, aborta limpo se offline/rede falhar e preserva diretórios `black-disc-v2-*` não vazios de outras ISOs/versões.
+    - `mountRemoteDisc` termina `io` (`io.terminate()`) caso a inicialização rejeite antes de atribuir `runtime.blackDiscIO` (polimento da revisão `reviewer_web_r1`).
+  - `web/app.mjs`, `web/native-game-worker.mjs`, `web/saves.mjs`, `web/black-audio-processor.mjs`, `web/index.html`:
+    - `#retry-launch` remoto chama `startOnline()` (novo `HEAD` em vez de reusar `lastFile` obsoleto).
+    - `stopRuntime()` chama `online?.reset?.()`, fecha leitores pós-boot e libera intervalos, `blackSaves`, `blackDiscIO` e views `SharedArrayBuffer` no `AudioWorklet` (`'reset'`).
+    - Meta tags `black-disc` e `black-bridge` em `web/index.html` ajustadas para caminhos relativos (`disc/Black.iso`, `black`), compatíveis tanto em `/` quanto em `/releases/<id>/`.
+  - `tests/test_web_disc_cache.mjs`: 18 verificações em 8 grupos cobrindo leitura após falha de escrita, fallback `{create:false}`, contenção transitória, falha de `move()`, Web Locks multi-aba, offline abort, alvo 0-byte, `#retry-launch` e reset do `AudioWorklet`.
+- **Contratos afetados e consumidores revisados:**
+  - `web/remote-disc.mjs` ↔ `web/app.mjs`, `web/native-game-worker.mjs`, `web/disc-io-worker.mjs`, `tests/test_web_disc_readahead.mjs`.
+  - `web/index.html` ↔ `web/app.mjs`, `web/multiplayer.mjs`, `deploy/release/build-bundle.py`, `deploy/release/route.py`, `web/serve.py`.
+- **Comandos executados / exit code / log:**
+  - Pré-fix: `node tests/test_web_disc_cache.mjs` → `EXIT=1` (`10 failed`).
+  - Pós-fix (incluindo os 3 polimentos de revisão):
+    - `git diff --check` → `EXIT=0`.
+    - `node tests/test_web_disc_readahead.mjs` → `EXIT=0` (`read-ahead ok`).
+    - `node tests/test_web_disc_cache.mjs` → `EXIT=0` (`18/18` checks, `disc cache ok`).
+    - `node tests/test_interface_language.mjs` → `EXIT=0`.
+    - `node tests/test_web_input.mjs` → `EXIT=0`.
+    - `node tests/test_web_touch.mjs` → `EXIT=0`.
+    - `node tests/test_match_music.mjs` → `EXIT=0`.
+    - `node tests/test_web_mode_isolation.mjs` → `EXIT=0`.
+    - `python3 tests/test_discord_notify.py` → `EXIT=0` (`8/8 OK`).
+    - `BLACK_PLAYWRIGHT_MODULE=... BLACK_WEB_URL=http://127.0.0.1:18089/ node tests/test_web_language_browser.mjs` → `EXIT=0`.
+- **Build e hash do artefato (ou: não gerado):** Sem mudança C++ em `WEB-01`; compatível com `out/v06/FINAL/boot-{mp,sp}`.
+- **Manual: caso, passos, esperado, observado, PASS/FAIL/NAO_EXECUTADO:**
+  - Validação manual pelo usuário em `http://localhost:8103/` (`23/11/2026`): **APROVADO (`PASS`)** para launcher, cache OPFS com `Black.iso`, retry e limpeza de sessão (`WEB-01` e `WEB-02` promovidas a `CONCLUIDA`).
+- **Pendências, riscos e bloqueios:**
+  - Nenhuma pendência bloqueante para `WEB-01`/`WEB-02`; matriz completa `M01`–`M17` será reexecutada na candidata final (`QA-01`).
+- **Revisão independente:** `reviewer_web_r1` emitiu `APPROVE` e `auditor_r1` emitiu `CLEAN`. Os 3 polimentos menores levantados por `reviewer_web_r1` (ordem do Web Lock antes de `getDirectoryHandle`, `io.terminate()` em falha de init e deduplicação em `game-worker.mjs`) foram aplicados e revalidados.
+- **Próximo passo exato e como reproduzir:** Rodar `node tests/test_web_disc_cache.mjs` e `node tests/test_web_disc_readahead.mjs`; em ambiente com `assets/Black.iso`, validar `M01`/`M09`/`M11`/`M12` no navegador.
+- **Reserva liberada/transferida por:** Coordenador (`8c8a2a2b`) após polimentos, revalidação e registro no quadro.

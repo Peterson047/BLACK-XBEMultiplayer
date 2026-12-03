@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- Dev harness: renders the touch overlay over a screenshot-free canvas with a fake worker. -->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../web/style.css">
+<style>body{background:#333}#game-display{display:block!important;background:linear-gradient(#5a6b70,#2d2a22)}canvas{background:transparent}</style>
+</head><body class="game-running"><main class="stage">
+<div class="screen-wrapper" id="game-display"><canvas id="screen" width="640" height="480"></canvas></div></main>
+<pre id="log" style="position:fixed;left:0;bottom:0;margin:0;color:#ff0;font:11px monospace;z-index:9;pointer-events:none"></pre>
+<script type="module">
+import {attachInput} from '../web/input.mjs';
+const log=document.querySelector('#log');
+const worker={postMessage(m){window.lastMessages=(window.lastMessages||[]).concat(m).slice(-50);if(m.type==='pad')log.textContent=JSON.stringify(m);}};
+const controls=attachInput(worker,document.querySelector('#screen'));
+controls.setPlay(new URLSearchParams(location.search).get('mode')!=='menu');
+window.controls=controls;
+</script></body></html>

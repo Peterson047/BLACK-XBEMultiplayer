@@ -1,0 +1,21 @@
+# Evidência — ANI-01 (Refinamento de animações e FX TDM sem alterar autoridade/colisão)
+
+- **ID / executor / data e fuso:** `ANI-01` / `8c8a2a2b` / 23/11/2026, America/Sao_Paulo
+- **Base HEAD / branch / worktree:** `bf09d85` / `codex/v0.6` / `/home/peterson/.codex/worktrees/b21f/BLACK-Coop`
+- **Objetivo e critérios aceitos:**
+  - Garantir que recarga remota não reinicie por jitter breve de pacote e complete o retorno da mão esquerda à empunhadura com suavidade.
+  - Garantir reset limpo de `loco` / `stance` / `torso_yaw` entre vidas (respawn / troca de time) mesmo quando `DeathPose` não foi percorrido.
+  - Garantir que `PlayMuzzleEffects` nunca emita flash/fumaça no chão (`actor_+0x70`) quando a matriz do cano ainda não estiver pronta.
+  - Não alterar autoridade de dano nem colisão para mascarar pose.
+- **Arquivos modificados:**
+  - `src/game/mp/player/mp_puppet_stance_pure.h`
+  - `src/game/mp/player/mp_puppet_pose.cpp`
+  - `src/game/mp/player/mp_puppet.cpp`
+  - `tests/test_coop_pvp_rig.cpp`
+- **Comandos executados / exit code:**
+  - `git diff --check` → `EXIT 0`
+  - `bash tools/pvp_dev_check.sh` → `EXIT 0` (`PVP CHECK OK (11 executables)`, incluindo regressão anti-jitter de reload e inicialização limpa de `throw_time` em `test_coop_pvp_rig`)
+  - `TOML_INCLUDE_DIR=out/web-tools/native-deps/tomlplusplus-src/include bash tools/check.sh` → `EXIT 0` (`MULTIPLAYER CHECK OK`)
+  - Wasm64 `out/v06/FINAL/boot-mp` + nativo `out/v06/FINAL/native-server/BLACK` + `deploy/web/package.py` (`web-dist-local-ui6`) → `EXIT 0`
+- **Manual:** `NAO_EXECUTADO` (aguarda observação visual M05 em partida TDM 2 abas).
+- **Reserva liberada por:** `8c8a2a2b`

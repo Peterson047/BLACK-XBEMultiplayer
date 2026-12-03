@@ -1,0 +1,25 @@
+# Evidência — INP-01 (Controles, remapeamento, foco, tela cheia e toque)
+
+- **ID / executor / data e fuso:** `INP-01` / `8c8a2a2b` / 23/11/2026, America/Sao_Paulo
+- **Base HEAD / branch / worktree:** `bf09d85` / `codex/v0.6` / `/home/peterson/.codex/worktrees/b21f/BLACK-Coop`
+- **Objetivo e critérios aceitos:**
+  - Fechar menu F10/arsenal nunca dispara tiro (`Mouse0`) nem pulo (`Space`/`Enter`) acidental.
+  - Remapeamento de `settings_panel` (F10), `armory` (`B`) e `scoreboard` (`Tab`) respeitado pelo runtime web.
+  - Alternar tela cheia (`fullscreenchange`) limpa teclas presas e estado de ponteiro.
+  - Controles de toque oferecem botão de pulo (`Space`) em TDM e limpam o latch de sprint (`ShiftLeft`) ao abrir UI/menu.
+- **Arquivos modificados:**
+  - `web/input.mjs`
+  - `web/multiplayer.mjs`
+  - `web/touch.mjs`
+  - `tests/test_web_input.mjs`
+  - `tests/test_web_touch.mjs`
+- **Comandos executados / exit code:**
+  - `node tests/test_web_input.mjs` → `EXIT 0`
+  - `node tests/test_web_touch.mjs` → `EXIT 0`
+  - `node tests/test_web_mode_isolation.mjs` → `EXIT 0`
+  - Playwright/Chromium em `http://localhost:8103/`:
+    - `tests/test_web_language_browser.mjs` → `EXIT 0`
+    - `tests/test_web_launcher_browser.mjs` → `EXIT 0`
+    - Verificação DOM ao vivo (`attachInput`): `immediateJumpBit: 0`, `afterGuardJumpBit: 4`, `whileWLy: 32767`, `afterFsLy: 0` → `EXIT 0`
+- **Manual:** `NAO_EXECUTADO` (aguarda validação manual M12 em teclado/mouse/tela cheia e dispositivo físico de toque/controle quando aplicável).
+- **Reserva liberada por:** `8c8a2a2b`

@@ -1,20 +1,64 @@
-# The retail game's own files and anything extracted from them: not ours to redistribute.
-# (the folder itself stays, via assets/README.txt, so it exists for you to drop your files into)
-/assets/*
-!/assets/README.txt
-# the remote players' animation clips: converted for the mod, not the game's own data
-!/assets/anim/
-/assets/anim/*
-!/assets/anim/body.bca
-# multiplayer killmark badges
-!/assets/mark/
-!/assets/mark/*
+# build
+/out/
+/build/
+*.zip
+*.pdb
+*.exe
+*.obj
+*.o
 
-# Runtime output: save-data stubs, debug logs, and per-player settings generated on first run.
-/hdd/
-/hdd_guest*/
-/hdd_host/
+# recompiled code, derived from the game
+/generated/
+/generated
+
+# user's own game files
+/assets/
+/assets
+
+# runtime files
+black.toml
+*.log
 /logs/
-/black.toml
+/server/logs/
+# a server's own settings and its banned addresses (server.toml.example is the template)
+/server/server.toml
+/server/bans.txt
+/hdd/
+/CrashDumps/
+
+# editors
+.vs/
+.vscode/
+.idea/
+
+# Local temporary folder
+.local
+
+# Agent Assets
+.agents/
+.specify/
+.claude/
+# python bytecode
 __pycache__/
-/tdm-favorites.txt
+*.pyc
+
+# Generated local test outputs (sources remain versioned)
+/tests/test_challenger_directory_safety
+
+# Local TDM server configuration and provisioned credentials
+/config/tdm/server.toml
+/config/tdm/identity/
+
+# Browser port: user-selected disc/executable inputs stay local
+*.iso
+*.xbe
+
+# deploy secrets/config
+.env
+*.env
+!.env.example
+!*.env.example
+deploy/web/.env
+deploy/discord-notify/*.env
+deploy/discord-notify/.env
+server/.env

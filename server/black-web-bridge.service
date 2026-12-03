@@ -1,0 +1,23 @@
+[Unit]
+Description=BLACK browser WebSocket to native UDP bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+EnvironmentFile=/etc/black-web-bridge.env
+ExecStart=/opt/black-web-bridge/venv/bin/python /opt/black-web-bridge/web_bridge.py --bind 127.0.0.1 --port 8765 --upstream 127.0.0.1 --udp-port 1508 --origin ${BLACK_WEB_ORIGIN} --origin http://localhost:8103 --origin http://localhost:8080
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

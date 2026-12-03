@@ -1,0 +1,22 @@
+# Initial schema for the isolated TDM core; not loaded by BLACK yet.
+# Certificate files must be provisioned locally. Never commit private keys.
+config_version = 1
+
+[server]
+name = "BLACK TDM LAN"
+bind = "127.0.0.1"
+port = 1508
+mode = "tdm"
+map = 1
+capacity = 8
+team_capacity = 4
+
+[identity]
+certificate = "identity/server.crt"
+private_key = "identity/server.key"
+client_ca = "identity/client-ca.crt"
+
+[admin]
+# SHA-256 of the verified client's DER SubjectPublicKeyInfo, as 64 hex digits.
+# An empty list grants no Admin rights.
+keys = []

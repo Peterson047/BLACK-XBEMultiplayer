@@ -1,0 +1,22 @@
+# Evidência — API-01 (API `/api/v1` pública, jogador e serviço + vínculo `BKAU`/`BKAR` no Gateway + `web/identity.mjs`)
+
+- **ID / executor / data e fuso:** `API-01` / `8c8a2a2b` / 23/11/2026, America/Sao_Paulo
+- **Base HEAD / branch / worktree:** `bf09d85` / `codex/v0.6` / `/home/peterson/.codex/worktrees/b21f/BLACK-Coop`
+- **Objetivo e critérios aceitos:**
+  - Implementar `/api/v1` com status público agregado (`/health`, `/servers/status`) sem expor IPs, segredos, logs brutos ou salas co-op privadas.
+  - Implementar identidade técnica anônima de jogador (`POST /auth/anonymous`, `GET /me`, `PATCH /me/profile`, `GET/PUT /me/preferences`, `DELETE /me`) e emissão de join tickets (`POST /sessions/join-ticket`) com schemas fechados Pydantic v2 (`ConfigDict(extra='forbid')`), validação de JWT (`sig`, `iss`, `aud="black-player-v1"`, `exp`, `jti` e `subject_revocations`), rate limiting isolado por bucket (`429` + `Retry-After`) e comportamento fail-closed (`503` + `Retry-After`) quando storage/auth estiverem indisponíveis.
+  - Implementar endpoints internos de serviço (`/api/v1/service/events`, `/service/tickets/consume`, `/service/participations/bind`, `/service/participations/unbind`, `/service/servers/{id}/config/ack`, `/service/servers/{id}/moderation/ack`) autenticados por credencial rotacionável por servidor (`X-Server-Id` + `Authorization: Bearer <server_secret>`).
+  - Integrar handshake binário de primeiro frame `BKAU` (`0x424B4155`) / `BKAR` (`0x424B4152`, 48 bytes) em `/black` e handshake JSON `{"type":"auth","ticket":...}` em `/coop` no `server/web_bridge.py` (`--require-auth` padrão `True`, `--no-require-auth` para testes legados), sobrescrevendo `PacketJoinRequest.player_name` (bytes `12..44`) com o `nickname` do ticket verificado e vinculando `(server_instance_id, connection_id, slot)` no `PacketJoinAck`.
+  - Criar `web/identity.mjs` (sem nenhum segredo, chave de serviço ou URL de webhook; isolado de `web/saves.mjs` `.zip`) e adicionar `location ^~ /api/v1/` em `deploy/web/nginx/black.conf.template`.
+- **Entregáveis:**
+  - `server/control_plane/{__init__,config,models,rate_limit,tickets,store,auth,routes_public,routes_player,routes_service,app}.py` e `server/control_plane/requirements.txt`
+  - `server/web_bridge.py`, `deploy/web/nginx/black.conf.template`, `deploy/web/compose.yaml`, `deploy/release/compose.yaml`, `deploy/release/build-bundle.py`
+  - `web/identity.mjs`, `web/network-transport.mjs`, `web/coop-relay.mjs`, `web/multiplayer.mjs`
+  - `tests/test_f4_api.py`, `tests/test_f4_bridge_auth.py`, `tests/test_coop_relay.py`
+- **Comandos executados / exit code:**
+  - `python3 -m unittest -v tests/test_f4_api.py` → `EXIT 0` (`Ran 5 tests in 0.121s — OK`)
+  - `python3 -m unittest -v tests/test_f4_bridge_auth.py` → `EXIT 0` (`Ran 2 tests in 0.064s — OK`)
+  - `python3 tests/test_coop_relay.py server/web_bridge.py` → `EXIT 0` (`relay test passed`)
+  - `python3 tests/test_release_bundle.py` → `EXIT 0` (`Ran 2 tests in 0.381s — OK`)
+  - `git diff --check` → `EXIT 0`
+- **Reserva liberada por:** `8c8a2a2b`

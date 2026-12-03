@@ -1,0 +1,87 @@
+:root {
+  --bg: #0b0d10;
+  --panel: #13171d;
+  --border: #28303d;
+  --gold: #d4af5f;
+  --text: #e6ebf2;
+  --muted: #8b95a5;
+  --danger: #d9594c;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border);
+  background: #0f1318;
+}
+.brand { color: var(--gold); font-weight: 700; letter-spacing: 0.08em; }
+.badge {
+  padding: 4px 10px;
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  font-size: 12px;
+}
+.layout {
+  max-width: 960px;
+  margin: 20px auto;
+  padding: 0 16px;
+  display: grid;
+  gap: 16px;
+}
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 16px;
+}
+h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+form, .row {
+  display: grid;
+  gap: 10px;
+}
+label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+input, select, button {
+  padding: 8px 10px;
+  background: #0b0e12;
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: inherit;
+}
+button {
+  cursor: pointer;
+  border-color: var(--gold);
+  color: var(--gold);
+  font-weight: 600;
+}
+.meta {
+  margin: 10px 0;
+  padding: 8px;
+  background: #0b0e12;
+  border-left: 3px solid var(--gold);
+  font-size: 12px;
+}
+pre {
+  margin: 0;
+  padding: 10px;
+  background: #080a0d;
+  border: 1px solid var(--border);
+  overflow-x: auto;
+  font-size: 12px;
+}

@@ -1,0 +1,192 @@
+/* Page chrome only: every in-game menu, HUD, chat and arsenal is native ImGui. */
+:root {
+  color-scheme: dark;
+  --bg: #0b0d0b;
+  --panel: #151913;
+  --line: #283025;
+  --accent: #c8da7a;
+  --text: #e7e9dc;
+  --muted: #9aa392;
+  --bar: 44px;
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: flex; flex-direction: column; min-height: 100dvh; }
+[hidden] { display: none !important; }
+
+/* Top bar */
+.topbar {
+  flex: 0 0 var(--bar);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 0 14px;
+  background: #080a08;
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.brand-mark { font-weight: 800; letter-spacing: .22em; color: var(--accent); }
+.brand-tag { color: var(--muted); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.display-toolbar { display: flex; align-items: center; gap: 8px; }
+.display-toolbar > * { flex: none; }
+.stats-badge { font: 600 .8rem ui-monospace, monospace; color: var(--accent); min-width: 7ch; text-align: right; }
+.quality, .language { display: flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--muted); }
+select {
+  font: inherit; font-size: .8rem; color: var(--text);
+  background: #0d0f0d; border: 1px solid #3c4733; border-radius: 4px; padding: 4px 6px;
+}
+button {
+  font: 600 .8rem/1 inherit; font-family: inherit;
+  background: var(--accent); color: #14170a;
+  border: 0; border-radius: 5px; padding: 8px 12px; cursor: pointer;
+}
+button:hover { background: #d9e98e; }
+button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+kbd {
+  display: inline-block; min-width: 1.6em; padding: 0 .35em; margin: 0 1px;
+  font: 600 .75em/1.6 ui-monospace, monospace; text-align: center;
+  border: 1px solid #4a5640; border-bottom-width: 2px; border-radius: 4px; background: #1b2018;
+}
+button kbd { border-color: rgba(0,0,0,.35); background: rgba(0,0,0,.08); }
+
+/* Stage: launcher before boot, the game afterwards */
+.stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; }
+.launcher {
+  margin: auto; width: min(640px, calc(100% - 32px)); padding: 28px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+}
+.launcher h1 { margin: 0 0 6px; font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 1.15; }
+.lede { margin: 0 0 18px; color: var(--muted); }
+.progress { height: 6px; border-radius: 3px; background: #22291e; overflow: hidden; }
+.progress span {
+  display: block; height: 100%; width: 35%; background: var(--accent); border-radius: 3px;
+  animation: indeterminate 1.4s ease-in-out infinite;
+}
+.progress.done span { width: 100%; animation: none; }
+.progress.failed span { width: 100%; animation: none; background: #ff7b72; }
+@keyframes indeterminate { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+#status, #runtime { margin: 10px 0 0; font: .85rem/1.45 ui-monospace, monospace; }
+#runtime { color: var(--muted); }
+.launcher details { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 6px; }
+summary { cursor: pointer; padding: 6px 0; color: var(--accent); font-weight: 600; }
+label { display: block; margin: 6px 0; }
+input[type=file] { max-width: 100%; }
+input::file-selector-button {
+  font: 600 .85rem inherit; font-family: inherit; background: var(--accent); color: #14170a;
+  border: 0; border-radius: 5px; padding: 8px 14px; margin-right: 10px; cursor: pointer;
+}
+.controls-guide ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
+.controls-guide li { margin: 4px 0; }
+.env { margin: 16px 0 0; font-size: .78rem; color: var(--muted); }
+
+/* The game area follows the window; the renderer sizes its backing store from it. */
+.screen-wrapper { position: absolute; inset: 0; background: #000; display: none; }
+.screen-wrapper:fullscreen { width: 100vw; height: 100dvh; }
+canvas { display: block; width: 100%; height: 100%; background: #000; outline: none; }
+.game-running .launcher { display: none; }
+.game-running .screen-wrapper { display: block; }
+body:not(.game-running) #online-menu { display: none; }
+#online { display: none; }
+/* Platform IME bridge for the native ImGui text fields. */
+#native-text-input { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; padding: 0; border: 0; pointer-events: none; }
+
+/* Diagnostics drawer */
+.diagnostics {
+  flex: none; border-top: 1px solid var(--line); background: #080a08;
+  padding: 0 14px; font-size: .8rem; color: var(--muted);
+}
+.diagnostics[open] { max-height: 40dvh; overflow: auto; }
+.diagnostics h2 { font-size: .85rem; color: var(--accent); margin: 12px 0 4px; }
+.terminal-log {
+  background: #050605; border: 1px solid #1d231b; border-radius: 6px; padding: 8px;
+  height: 180px; overflow-y: auto; font: .75rem/1.4 ui-monospace, monospace;
+}
+.log-info { color: #a3b899; white-space: pre-wrap; }
+.log-err { color: #ff7b72; white-space: pre-wrap; }
+ul#files { padding-left: 18px; }
+
+@media (max-width: 720px) {
+  .brand-tag, .quality, .stats-badge { display: none; }
+  .launcher { padding: 18px; }
+}
+
+.saves-dialog { max-width: 520px; border: 1px solid #3a3f2a; background: #111311; color: #e8ecd8; padding: 20px 22px; border-radius: 6px; }
+.saves-dialog::backdrop { background: rgba(0,0,0,.6); }
+.saves-dialog h2 { margin: 0 0 8px; font-size: 1.1rem; letter-spacing: .04em; }
+.saves-dialog p { line-height: 1.45; }
+.saves-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.file-button { display: inline-flex; align-items: center; cursor: pointer; padding: 6px 12px; border: 1px solid #c8d97a; border-radius: 4px; color: #c8d97a; }
+.file-button:hover { background: rgba(200,217,122,.12); }
+.file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* Touch controls (phones/tablets). Positions come from touch.mjs as fractions
+   of the game area; sizes are design pixels of a 434 px tall landscape screen. */
+.touch-controls {
+  position: absolute; inset: 0; z-index: 2; container-type: size;
+  pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  /* Sits over a canvas that repaints every frame: keep its style/layout/paint isolated. */
+  contain: strict;
+}
+.touch-controls[data-mode="off"], .touch-controls[data-mode="ui"] { display: none; }
+.touch-controls { --u: min(calc(100cqh / 434), calc(100cqw / 640)); }
+.touch-look, .touch-move { position: absolute; display: none; }
+.touch-look { inset: 0; }
+.touch-move { left: 0; bottom: 0; width: 40%; height: 62%; }
+.touch-controls[data-mode="play"] .touch-look,
+.touch-controls[data-mode="play"] .touch-move { display: block; pointer-events: auto; }
+.touch-button, .touch-stick {
+  position: absolute; display: none; pointer-events: auto;
+  width: calc(var(--size) * var(--u)); height: calc(var(--size) * var(--u));
+  left: calc(var(--x) * 100%); top: calc(var(--y) * 100%);
+  transform: translate(-50%, -50%); border-radius: 50%;
+}
+.touch-controls[data-mode="play"] .touch-button.play,
+.touch-controls[data-mode="play"] .touch-stick,
+.touch-controls[data-mode="menu"] .touch-button.menu { display: grid; place-items: center; }
+.touch-button {
+  background: rgba(20, 24, 22, .42); border: 1.5px solid rgba(235, 238, 230, .55);
+  color: rgba(245, 247, 240, .92);
+  /* No blurred box-shadow: 20 blurred circles over the game cost raster time on phones. */
+}
+.touch-button svg { width: 52%; height: 52%; fill: currentColor; }
+.touch-button b { font: 800 calc(var(--size) * var(--u) * .42) / 1 system-ui, sans-serif; }
+.touch-button.small { background: rgba(20, 24, 22, .3); }
+.touch-button.pressed { background: rgba(200, 218, 122, .45); border-color: #e9f3b8; transform: translate(-50%, -50%) scale(.93); }
+.touch-button.on { border-color: var(--accent); color: var(--accent); }
+.touch-flag {
+  position: absolute; left: 50%; top: 100%; transform: translate(-50%, 2px);
+  font: 700 calc(9 * var(--u)) / 1 system-ui, sans-serif; font-style: normal;
+  color: rgba(245, 247, 240, .85); text-shadow: 0 1px 0 #000;
+}
+.touch-stick {
+  background: rgba(20, 24, 22, .3); border: 1.5px solid rgba(235, 238, 230, .5);
+}
+.touch-stick.active { background: rgba(20, 24, 22, .45); }
+.touch-knob {
+  position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; border-radius: 50%;
+  transform: translate(-50%, -50%); background: rgba(235, 238, 230, .82);
+  border: 1px solid rgba(0, 0, 0, .35);
+  /* Moves every frame while steering: its own layer, so only the compositor works. */
+  will-change: transform;
+}
+.touch-arrow { position: absolute; width: 0; height: 0; border: calc(5 * var(--u)) solid transparent; }
+.touch-arrow.up { left: 50%; top: 6%; transform: translateX(-50%); border-bottom-color: rgba(245, 247, 240, .8); border-top-width: 0; }
+.touch-arrow.down { left: 50%; bottom: 6%; transform: translateX(-50%); border-top-color: rgba(245, 247, 240, .8); border-bottom-width: 0; }
+.touch-arrow.left { top: 50%; left: 6%; transform: translateY(-50%); border-right-color: rgba(245, 247, 240, .8); border-left-width: 0; }
+.touch-arrow.right { top: 50%; right: 6%; transform: translateY(-50%); border-left-color: rgba(245, 247, 240, .8); border-right-width: 0; }
+/* Phones: give the game the whole screen while it runs. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  body.game-running .topbar, body.game-running .diagnostics { display: none; }
+}
+
+/* Persistent connection feedback and separate match-music controls. */
+.connection-status { color: var(--muted); font-size:.8rem; max-width:24ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.audio-dialog label { display:block; margin:12px 0 6px; }
+.audio-dialog input[type=range] { display:block; width:100%; margin-bottom:20px; }
+.play-button { font-size:1.1rem; font-weight:700; padding:12px 24px; margin:8px 0; }
+.launch-error { padding:12px 16px; border:1px solid #ba765d; border-radius:8px; margin:12px 0; background:#2a1915; }
+button:focus-visible, summary:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+@media(max-width:900px){ .connection-status{max-width:16ch;} .stats-badge{min-width:5ch;} .display-toolbar{gap:6px;} }
+@media(max-width:650px){ .topbar{flex-wrap:wrap;height:auto;min-height:var(--bar);padding:6px 10px;} .display-toolbar{flex-wrap:wrap;justify-content:flex-end;} .connection-status{max-width:22ch;} }

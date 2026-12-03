@@ -1,0 +1,16 @@
+# WebSocket <-> UDP gateway to the native 0.4.1 server. No game data passes here.
+FROM python:3.12-alpine
+
+RUN pip install --no-cache-dir 'websockets>=16.0,<17' \
+ && adduser -D -H -u 10001 bridge \
+ && install -d -m 0755 /app /app/server
+COPY --chown=root:root --chmod=0644 server/web_bridge.py /app/server/web_bridge.py
+COPY --chown=root:root --chmod=0644 server/control_runtime.py /app/server/control_runtime.py
+COPY --chown=root:root --chmod=0644 server/query.py /app/server/query.py
+
+USER 10001
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/app \
+    BLACK_BRIDGE_BIND=0.0.0.0 BLACK_BRIDGE_PORT=8765
+EXPOSE 8765
+WORKDIR /app
+ENTRYPOINT ["python", "-m", "server.web_bridge"]

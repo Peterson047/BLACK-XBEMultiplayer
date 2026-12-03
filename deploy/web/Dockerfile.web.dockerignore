@@ -1,0 +1,4 @@
+# Whitelist: the build context is the repo root, which holds large build outputs.
+*
+!deploy/web/nginx/
+!out/web-dist/

@@ -1,0 +1,35 @@
+# The dedicated server's settings. Copy to server/server.toml (run.sh passes
+# it with --server-config) and restart the server; `server/cmd.sh reload`
+# applies a changed file without a restart. Every key is optional.
+
+# The name in the server list and in the players' join message.
+name = "BLACK Dedicated"
+
+# Player slots, 1 to 7 (the server never takes one).
+max_players = 7
+
+# Empty: anyone may join. Otherwise players type it in the Join tab.
+password = ""
+
+# Lines sent to each player when they enter the match.
+motd = [
+    "Welcome to BLACK Team Deathmatch!",
+    "TAB scoreboard | B armory | T chat | V rifle butt",
+]
+
+# The map: "veblensk" (1, the default) or "cemetery" (2). Players load the
+# server's map when they join.
+map = "veblensk"
+
+# The match. Zero, or absent: the game's own (20 frags, 10 minutes, 1 grenade).
+frag_limit = 20
+time_limit = 10   # minutes
+grenades = 1
+
+# TDM only, off by default. After 5 s without damage, regain 10 HP/s up to 100.
+# The server owns healing. `healthregen on|off` or `reload` applies it live.
+health_regeneration = false
+
+# Banned addresses, one IP a line; the ban command writes it.
+# Relative to this file.
+bans_file = "bans.txt"

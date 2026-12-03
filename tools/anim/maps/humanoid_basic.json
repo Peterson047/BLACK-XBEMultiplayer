@@ -1,0 +1,29 @@
+{
+  "comment": "The bones of tools/anim/make_test_gltf.py (Mixamo style names, any 'prefix:' is ignored) -> the soldier's bones (src/game/coop_anim_pure.h). The soldier's right is -x.",
+  "hips": "Hips",
+  "yaw_degrees": 0,
+  "bones": {
+    "Hips": 1,
+    "Spine": 5,
+    "Spine1": 8,
+    "Spine2": 11,
+    "Neck": 14,
+    "Head": 15,
+    "RightUpLeg": 3,
+    "RightLeg": 6,
+    "RightFoot": 9,
+    "RightToeBase": 12,
+    "LeftUpLeg": 4,
+    "LeftLeg": 7,
+    "LeftFoot": 10,
+    "LeftToeBase": 13,
+    "RightShoulder": 16,
+    "RightArm": 19,
+    "RightForeArm": 21,
+    "RightHand": 23,
+    "LeftShoulder": 17,
+    "LeftArm": 20,
+    "LeftForeArm": 22,
+    "LeftHand": 24
+  }
+}

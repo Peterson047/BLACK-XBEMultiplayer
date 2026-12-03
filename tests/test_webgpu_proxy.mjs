@@ -1,0 +1,23 @@
+import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+import {createShaderCompiler} from '../web/shader-compiler.mjs';
+import {GuestRenderer} from '../web/gpu-renderer.mjs';
+const {create,globals}=await import(process.env.BLACK_WEBGPU_MODULE || 'webgpu');Object.assign(globalThis,globals);
+const gpu=create(['backend=vulkan']),adapter=await gpu.requestAdapter();if(!adapter)throw new Error('No Vulkan adapter');const device=await adapter.requestDevice();
+const {default:createSlang}=await import(pathToFileURL(resolve(process.env.BLACK_SLANG_MODULE)));
+const compiler=await createShaderCompiler(createSlang,{wasmBinary:await readFile(new URL('./slang-wasm.wasm',pathToFileURL(resolve(process.env.BLACK_SLANG_MODULE))))});
+const renderer=new GuestRenderer(device,compiler);
+device.pushErrorScope('validation');
+const output=device.createTexture({size:[4,4],format:'rgba8unorm',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC});let submitted;
+const blackGPU={gpu,readbackBytes:(...a)=>renderer.readbackBytes(...a),readback:(...a)=>renderer.readback(...a),resize:(w,h)=>Number(w===4&&h===4),clearGuest:(...args)=>renderer.clearGuest(...args),setGamma:r=>renderer.setGamma(r),presentGuest:f=>{submitted=renderer.presentGuest(f,output.createView(),'rgba8unorm');}};
+const {default:createRuntime}=await import(pathToFileURL(resolve(process.env.BLACK_WEB_BACKEND_MODULE)));
+const runtime=await createRuntime({blackGPU});runtime._black_test_backend();
+const deadline=Date.now()+10000;
+while(!runtime._black_test_backend_status()&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));
+if(runtime._black_test_backend_status()!==1)throw new Error(`Backend bridge failed or timed out: ${runtime._black_test_backend_status()}`);await submitted;
+const read=device.createBuffer({size:1024,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});const encoder=device.createCommandEncoder();encoder.copyTextureToBuffer({texture:output},{buffer:read,bytesPerRow:256},[4,4]);device.queue.submit([encoder.finish()]);await read.mapAsync(GPUMapMode.READ);
+const pixels=new Uint8Array(read.getMappedRange());for(let y=0;y<4;y++)for(let x=0;x<4;x++){const actual=Array.from(pixels.slice(y*256+x*4,y*256+x*4+4)),expected=x>=1&&x<3&&y>=1&&y<3?[255,0,0,255]:[0,0,255,255];if(String(actual)!==String(expected))throw new Error(`Bridge pixel ${x},${y}: ${actual}`);}
+read.unmap();const error=await device.popErrorScope();if(error)throw new Error(error.message);
+console.log('Actual Wasm64 pthread -> main GPU owner: clear rectangles, depth/stencil parameters, gamma and present passed');
+read.destroy();output.destroy();renderer.destroy();compiler.destroy();device.destroy();process.exit(0);

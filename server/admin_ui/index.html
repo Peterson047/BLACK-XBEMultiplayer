@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BLACK 0.6 — Tactical Admin Control Surface</title>
+  <link rel="stylesheet" href="./admin.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">BLACK 0.6 // ADMIN CONTROL SURFACE</div>
+    <div id="session-badge" class="badge">DISCONNECTED</div>
+  </header>
+
+  <main class="layout">
+    <section id="auth-panel" class="card">
+      <h2>Operator MFA Authentication (AAL2)</h2>
+      <form id="login-form">
+        <label>Admin Handle <input id="handle" name="handle" required minlength="3" maxlength="64" autocomplete="username"></label>
+        <label>Password <input id="password" name="password" type="password" required minlength="8" autocomplete="current-password"></label>
+        <button type="submit">Request MFA Challenge</button>
+      </form>
+      <form id="mfa-form" hidden>
+        <label>6-Digit TOTP Code <input id="totp-code" name="totp" pattern="[0-9]{6}" required maxlength="6" inputmode="numeric"></label>
+        <button type="submit">Verify TOTP &amp; Elevate to AAL2</button>
+      </form>
+    </section>
+
+    <section id="config-panel" class="card" hidden>
+      <h2>Typed Runtime Server Configuration</h2>
+      <div class="row">
+        <label>Server ID <input id="server-id" value="tdm-br-1"></label>
+        <button id="load-config" type="button">Load Config</button>
+      </div>
+      <div id="revision-bar" class="meta">Desired Rev: - | Effective Rev: - | ETag: -</div>
+      <form id="config-form">
+        <label>Server Name (restart) <input id="cfg-name" required maxlength="64"></label>
+        <label>Max Players 1..7 (restart) <input id="cfg-max-players" type="number" min="1" max="7" required></label>
+        <label>Frag Limit 1..1000 (next match) <input id="cfg-frag-limit" type="number" min="1" max="1000" required></label>
+        <label>Time Limit Min 1..120 (next match) <input id="cfg-time-limit" type="number" min="1" max="120" required></label>
+        <label>Grenades 0..9 (next match) <input id="cfg-grenades" type="number" min="0" max="9" required></label>
+        <label>Health Regeneration (immediate) <input id="cfg-health-regen" type="checkbox"></label>
+        <label>Maps (comma-separated: veblensk,cemetery) <input id="cfg-maps" value="veblensk,cemetery" required></label>
+        <button type="submit">Apply Typed Config Patch (If-Match)</button>
+      </form>
+    </section>
+
+    <section id="moderation-panel" class="card" hidden>
+      <h2>Participant Moderation (Instance + Connection + Slot)</h2>
+      <form id="mod-form">
+        <label>Server Instance UUID <input id="mod-instance" required></label>
+        <label>Connection ID <input id="mod-conn" type="number" min="1" required></label>
+        <label>Slot (0..7) <input id="mod-slot" type="number" min="0" max="7" required></label>
+        <label>Action
+          <select id="mod-action">
+            <option value="kick">Kick</option>
+            <option value="ban">Ban</option>
+          </select>
+        </label>
+        <label>Duration Seconds (0 = permanent) <input id="mod-duration" type="number" min="0" max="2592000" value="0"></label>
+        <label>Reason <input id="mod-reason" required maxlength="160"></label>
+        <button type="submit">Execute Typed Moderation</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Status &amp; Audit Output</h2>
+      <pre id="output">Ready.</pre>
+    </section>
+  </main>
+  <script type="module" src="./admin.mjs"></script>
+</body>
+</html>

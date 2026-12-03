@@ -1,0 +1,78 @@
+# BLACK browser build: page + ISO blocks + WebSocket bridge, one origin.
+#   python3 deploy/web/package.py out/wasm64-release3
+#   cp deploy/web/.env.example deploy/web/.env   # then edit
+#   docker compose -f deploy/web/compose.yaml up -d --build
+# The native UDP server keeps running on the host (black-server.service).
+name: black-web
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  web:
+    <<: *hardening
+    build:
+      context: ../..
+      dockerfile: deploy/web/Dockerfile.web
+    image: black-web:latest
+    depends_on: [bridge]
+    environment:
+      BLACK_DISC_ACCESS: ${BLACK_DISC_ACCESS:-private}
+      BLACK_DISC_ALLOW: ${BLACK_DISC_ALLOW:-}
+      BLACK_TRUSTED_PROXY: ${BLACK_TRUSTED_PROXY:-172.16.0.0/12}
+    # Only the host's TLS proxy reaches the page; nothing is published publicly.
+    ports: ["127.0.0.1:${BLACK_WEB_PORT:-8088}:8080"]
+    volumes:
+      - ${BLACK_ISO_PATH:?set BLACK_ISO_PATH in .env}:/srv/disc/Black.iso:ro
+    # Read the ISO through its group (e.g. www-data = 33) instead of loosening its mode.
+    group_add: ["${BLACK_ISO_GID:-101}"]
+    tmpfs:
+      - /tmp:uid=101,gid=101,mode=0700
+      - /etc/nginx/conf.d:uid=101,gid=101,mode=0755
+    # edge: only for the loopback port above. front: private link to the bridge.
+    networks: [edge, front]
+    mem_limit: 256m
+    pids_limit: 128
+
+  bridge:
+    <<: *hardening
+    build:
+      context: ../..
+      dockerfile: deploy/web/Dockerfile.bridge
+    image: black-web-bridge:latest
+    environment:
+      BLACK_WEB_ORIGINS: ${BLACK_PUBLIC_ORIGIN:?set BLACK_PUBLIC_ORIGIN in .env}
+      BLACK_UDP_UPSTREAM: ${BLACK_UDP_UPSTREAM:-host.docker.internal}
+      BLACK_UDP_PORT: ${BLACK_UDP_PORT:-1508}
+      BLACK_BRIDGE_MAX_CLIENTS: ${BLACK_BRIDGE_MAX_CLIENTS:-64}
+      BLACK_BRIDGE_REQUIRE_AUTH: ${BLACK_BRIDGE_REQUIRE_AUTH:-1}
+      BLACK_BRIDGE_TICKET_SECRET: ${BLACK_BRIDGE_TICKET_SECRET:-}
+      BLACK_SERVER_ID: ${BLACK_SERVER_ID:-tdm-br-1}
+      BLACK_SERVER_INSTANCE_ID: ${BLACK_SERVER_INSTANCE_ID:-}
+      BLACK_CONTROL_PLANE_URL: ${BLACK_CONTROL_PLANE_URL:-}
+      BLACK_SERVER_SERVICE_SECRET: ${BLACK_SERVER_SERVICE_SECRET:-}
+    # A native server on this host must be reached through the egress gateway: it
+    # answers from the address the container sees as its gateway, and the bridge's
+    # connected UDP socket drops replies from any other address (docker0's
+    # host-gateway would be such an address).
+    extra_hosts: ["host.docker.internal:${BLACK_EGRESS_GATEWAY:-172.31.250.1}"]
+    # front: reached only by nginx. egress: UDP to the native server on the host.
+    networks: [front, egress]
+    mem_limit: 128m
+    pids_limit: 64
+
+networks:
+  edge: {}
+  front:
+    internal: true
+  egress:
+    ipam:
+      config:
+        - subnet: ${BLACK_EGRESS_SUBNET:-172.31.250.0/24}
+          gateway: ${BLACK_EGRESS_GATEWAY:-172.31.250.1}

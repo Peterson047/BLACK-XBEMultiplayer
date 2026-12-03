@@ -1,0 +1,8 @@
+FROM ubuntu:24.04
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 libvulkan1 libshaderc1 libstdc++6 libx11-6 libxext6 libxrandr2 libxcursor1 libxi6 libxfixes3 libxkbcommon0 libwayland-client0 libasound2t64 libpulse0 && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10002 --no-create-home --shell /usr/sbin/nologin black
+COPY --chown=root:root native/ /app/native/
+RUN ln -s /state/logs /app/native/out/build/release/logs && ln -s /state/hdd /app/native/out/build/release/hdd_host
+WORKDIR /app/native/out/build/release
+USER 10002
+ENTRYPOINT ["/app/native/out/build/release/BLACK"]
+CMD ["--tdm","--host","1508","--dedicated","--server-config","/etc/black/server.toml","--console","/state/console.fifo"]

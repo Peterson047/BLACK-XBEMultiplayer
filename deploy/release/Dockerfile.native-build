@@ -1,0 +1,4 @@
+# Match the production VPS glibc. Build in this image, never in a newer host libc.
+FROM ubuntu:24.04
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends clang lld cmake ninja-build git pkg-config python3 ca-certificates build-essential libvulkan-dev libshaderc-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libwayland-dev wayland-protocols libxkbcommon-dev libasound2-dev libpulse-dev && rm -rf /var/lib/apt/lists/*
+WORKDIR /src

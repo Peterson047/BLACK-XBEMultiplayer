@@ -1,0 +1,15 @@
+# Static game page + same-origin WebSocket proxy + private ISO range endpoint.
+# Build context: the bundle from deploy/web/package.py (out/web-dist).
+FROM nginxinc/nginx-unprivileged:1.27-alpine
+
+COPY --chown=root:root deploy/web/nginx/black.conf.template /etc/nginx/templates/default.conf.template
+COPY --chown=root:root --chmod=0755 deploy/web/nginx/40-black-disc-access.sh /docker-entrypoint.d/40-black-disc-access.sh
+COPY --chown=root:root out/web-dist/ /usr/share/nginx/html/
+
+# Only these variables are substituted into the template (nginx's own $vars stay intact).
+ENV NGINX_ENVSUBST_FILTER="^BLACK_" \
+    BLACK_TRUSTED_PROXY=172.16.0.0/12 \
+    BLACK_BRIDGE_UPSTREAM=bridge:8765
+
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

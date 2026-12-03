@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+const {chromium}=await import(process.env.BLACK_PLAYWRIGHT_MODULE||'playwright');
+const out=process.env.BLACK_REVIEW_OUT||'/tmp/black-web-refinement';
+const {mkdir}=await import('node:fs/promises');await mkdir(out,{recursive:true});
+const root=process.env.BLACK_WEB_URL||'http://localhost:8086/';
+const browser=await chromium.launch({executablePath:process.env.BLACK_CHROME||'/usr/bin/google-chrome',headless:false,args:['--enable-unsafe-webgpu','--use-angle=vulkan','--enable-features=Vulkan','--disable-vulkan-surface','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required']});
+try{
+ const context=await browser.newContext({locale:"pt-BR",viewport:{width:1280,height:800}}),page=await context.newPage();
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(root+'?disc=/missing.iso');
+ await page.locator('#play-online').waitFor({state:'visible'});
+ assert.equal(await page.locator('#play-online').isEnabled(),true);
+ await page.screenshot({path:`${out}/launcher-desktop.png`});
+ await page.locator('#audio-open').click();await page.locator('#audio-dialog').waitFor({state:'visible'});
+ await page.getByRole('button',{name:'Voltar ao jogo'}).click();assert.equal(await page.locator('#audio-dialog').isVisible(),false);
+ await page.locator('#play-online').click();
+ await page.locator('#launch-error').waitFor({state:'visible'});
+ assert.match(await page.locator('#launch-error-message').innerText(),/não foi encontrado/);
+ await page.locator('#retry-launch').click();
+ await page.locator('#launch-error').waitFor({state:'visible'});
+ assert.equal(await page.locator('#play-online').isEnabled(),true);
+ await page.locator('#iso').setInputFiles({name:'invalid.iso',mimeType:'application/octet-stream',buffer:Buffer.from([1,2,3,4])});
+ await page.locator('#launch-error').waitFor({state:'visible'});
+ assert.equal(await page.locator('#screen').isVisible(),false);
+ await page.locator('#retry-launch').click();
+ await page.locator('#launch-error').waitFor({state:'visible'});
+ const audio=await page.evaluate(async()=>{
+  const {attachMatchMusic}=await import('./match-music.mjs');
+  const ctx=new AudioContext({sampleRate:48000}),analyser=ctx.createAnalyser();analyser.fftSize=1024;
+  const create=ctx.createGain.bind(ctx);let master;
+  ctx.createGain=()=>{const gain=create();if(!master){master=gain;gain.connect(analyser);}return gain;};
+  const volume=document.querySelector('#music-volume'),enabled=document.querySelector('#music-enabled');
+  const music=attachMatchMusic({volumeInput:volume,enabledInput:enabled});music.context(ctx);await ctx.resume();
+  const state={connected:true,epoch:1,matchId:1,matchPhase:0,playerId:1,teamBased:true,players:[{id:1,team:0}]};
+  music.update(state);music.update({...state,matchPhase:1,remainingMs:3000});
+  const samples=new Float32Array(analyser.fftSize);let peak=0;
+  for(let i=0;i<15;i++){await new Promise(r=>setTimeout(r,10));analyser.getFloatTimeDomainData(samples);peak=Math.max(peak,...samples.map(Math.abs));}
+  music.update({...state,matchPhase:1,speechActive:true,remainingMs:2800});await new Promise(r=>setTimeout(r,150));
+  const duck=master.gain.value;
+  enabled.checked=false;enabled.dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,80));
+  analyser.getFloatTimeDomainData(samples);const muted=Math.max(...samples.map(Math.abs));
+  const saved=JSON.parse(localStorage.getItem('black-music'));music.reset();await ctx.close();return{peak,duck,muted,saved};
+ });
+ assert.ok(audio.peak>.001,JSON.stringify(audio));assert.ok(audio.duck<.08,JSON.stringify(audio));assert.ok(audio.muted<.001,JSON.stringify(audio));assert.equal(audio.saved.enabled,false);
+ await page.reload();assert.equal(await page.locator('#music-enabled').isChecked(),false);
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:`${out}/launcher-mobile.png`});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ const unsupported=await context.newPage();await unsupported.addInitScript(()=>Object.defineProperty(navigator,'gpu',{value:undefined}));
+ let discRequests=0;unsupported.on('request',req=>{if(req.url().includes('/disc/'))discRequests++;});
+ await unsupported.goto(root);await unsupported.locator('#play-online').click();await unsupported.locator('#launch-error').waitFor({state:'visible'});
+ assert.match(await unsupported.locator('#launch-error-message').innerText(),/WebGPU/);assert.equal(discRequests,0);
+ const noStorage=await context.newPage();await noStorage.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Storage blocked','SecurityError');}}));
+ const storageErrors=[];noStorage.on('pageerror',error=>storageErrors.push(error.message));await noStorage.goto(root);await noStorage.locator('#play-online').waitFor({state:'visible'});assert.deepEqual(storageErrors,[]);
+ assert.deepEqual(errors,[]);console.log('Launcher browser: desktop/mobile, missing disc and retry, local invalid ISO, compatibility preflight, real music output, speech ducking and persisted mute passed.',audio);
+}finally{await browser.close();}

@@ -1,0 +1,30 @@
+{
+  "comment": "Kevin Iglesias, Human Soldier Animations (male rig, B- bones; T pose, front +z, .L on +x after tools/anim/fbx_to_gltf.py) -> the soldier's bones (src/game/coop_anim_pure.h). The source spine has two bones for the soldier's three: the soldier's 8 follows by its bind. Licence: royalty free inside a product, no redistribution of the files; they stay in assets/ (not in git).",
+  "hips": "B-hips",
+  "yaw_degrees": 0,
+  "feet": ["B-foot.R", "B-foot.L"],
+  "once": ["rifle_shoot", "rifle_reload", "damage", "death"],
+  "bones": {
+    "B-hips": 1,
+    "B-spine": 5,
+    "B-chest": 11,
+    "B-neck": 14,
+    "B-head": 15,
+    "B-thigh.R": 3,
+    "B-shin.R": 6,
+    "B-foot.R": 9,
+    "B-toe.R": 12,
+    "B-thigh.L": 4,
+    "B-shin.L": 7,
+    "B-foot.L": 10,
+    "B-toe.L": 13,
+    "B-shoulder.R": 16,
+    "B-upperArm.R": 19,
+    "B-forearm.R": 21,
+    "B-hand.R": 23,
+    "B-shoulder.L": 17,
+    "B-upperArm.L": 20,
+    "B-forearm.L": 22,
+    "B-hand.L": 24
+  }
+}

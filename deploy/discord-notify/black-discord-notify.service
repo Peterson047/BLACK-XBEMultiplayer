@@ -1,0 +1,18 @@
+[Unit]
+Description=BLACK Discord notices (TDM joins, co-op rooms) from the live release's logs
+After=docker.service
+Requires=docker.service
+
+[Service]
+EnvironmentFile=/etc/black/discord-notify.env
+ExecStart=/usr/bin/python3 -I /usr/local/lib/black/black_discord_notify.py
+Restart=always
+RestartSec=10
+# root only for `docker logs`; nothing else is written
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

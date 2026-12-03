@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <!-- Relative to this page: at the site root /disc and /black, on a candidate under its
+       release folder its own disc and server. Override with ?disc=URL for development. -->
+  <meta name="black-disc" content="disc/Black.iso">
+  <meta name="black-bridge" content="black">
+  <meta name="black-f4-auth" content="1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob: ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>BLACK · Online no navegador</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <!-- Flatten the module waterfall (one round trip less on mobile networks). -->
+  <link rel="modulepreload" href="app.mjs">
+  <link rel="modulepreload" href="input.mjs">
+  <link rel="modulepreload" href="touch.mjs">
+  <link rel="modulepreload" href="input-bindings.mjs">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">BLACK</span><span class="brand-tag">Online 0.6 · WebGPU</span></div>
+    <div class="display-toolbar" role="toolbar" aria-label="Controles da tela">
+      <label class="language">Idioma <select id="site-language" aria-label="Idioma"><option value="auto">Auto</option><option value="en">English</option><option value="pt-BR">Português</option></select></label>
+      <output id="connection-status" class="connection-status" role="status">Desconectado</output>
+      <button id="audio-open" type="button" title="Volume e música da partida">Áudio</button>
+      <output id="stats" class="stats-badge" aria-live="off">—</output>
+      <label class="quality">Qualidade
+        <select id="render-quality">
+          <option value="auto">Auto (até 1080p)</option>
+          <option value="native">Nativa da tela</option>
+          <option value="75">75%</option>
+          <option value="50">50% (desempenho)</option>
+        </select>
+      </label>
+      <button id="online-menu" type="button" title="Servidores e jogador (F10)">Servidores</button>
+      <button id="saves-open" type="button" title="Exportar ou importar seus saves">Saves</button>
+      <button id="fullscreen" type="button" title="Tela cheia">Tela cheia</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section id="launcher" class="launcher" aria-labelledby="launcher-title">
+      <h1 id="launcher-title">BLACK no navegador</h1>
+      <button id="play-online" type="button" class="play-button">Jogar online</button>
+      <p class="lede">O jogo lê o disco sob demanda e guarda os blocos neste navegador. Na próxima vez, abre mais rápido.</p>
+
+      <div class="progress" aria-hidden="true"><span id="disc-progress"></span></div>
+      <p id="status" role="status" aria-live="polite">Preparando o disco…</p>
+      <p id="runtime" role="status">Aguardando o disco.</p>
+
+      <div id="launch-error" class="launch-error" role="alert" hidden><p id="launch-error-message"></p><button id="retry-launch" type="button">Tentar novamente</button></div>
+      <details id="disc-controls">
+        <summary>Usar uma ISO local</summary>
+        <label for="iso">Selecione sua ISO de Xbox (.iso)</label>
+        <input id="iso" type="file" accept=".iso">
+      </details>
+
+      <details class="controls-guide">
+        <summary>Controles</summary>
+        <ul>
+          <li><strong>Mouse:</strong> clique no jogo para capturar; <kbd>Esc</kbd> libera e pausa.</li>
+          <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mover · botão esquerdo atira · direito mira</li>
+          <li><kbd>R</kbd> recarregar · <kbd>F</kbd> interagir · <kbd>V</kbd> coronhada · <kbd>G</kbd> granada</li>
+          <li><kbd>E</kbd>/<kbd>Q</kbd>/roda trocar arma · <kbd>Z</kbd> supressor · <kbd>X</kbd> modo de tiro</li>
+          <li><strong>Celular/tablet:</strong> controles de toque na tela (analógico à esquerda, arraste à direita para olhar, botão <em>OFF/ON</em> liga a mira assistida). Use <kbd>?touch=0</kbd> para desligar.</li>
+          <li><kbd>Espaço</kbd> pular · <kbd>Shift</kbd> correr</li>
+          <li><kbd>Ctrl</kbd> agachar · <kbd>Alt</kbd> andar · <kbd>B</kbd> arsenal · <kbd>T</kbd>/<kbd>U</kbd> chat geral/time · <kbd>Tab</kbd> placar · <kbd>F10</kbd> menu do recomp</li>
+        </ul>
+      </details>
+      <p id="graphics" class="env">Verificando WebGPU e Wasm Memory64…</p>
+    </section>
+
+    <div class="screen-wrapper" id="game-display">
+      <canvas id="screen" width="640" height="480" tabindex="-1" aria-label="Jogo" hidden></canvas>
+      <div id="online" aria-hidden="true"></div>
+      <textarea id="native-text-input" aria-label="Entrada de texto do jogo" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    </div>
+  </main>
+
+  <dialog id="audio-dialog" class="saves-dialog audio-dialog" aria-labelledby="audio-title">
+    <form method="dialog"><h2 id="audio-title">Áudio da partida</h2>
+      <p>Trilha e sons do multiplayer (também configuráveis no menu F10). A campanha solo e co-op mantém o áudio original.</p>
+      <label><input id="music-enabled" type="checkbox" checked> Ativar música da partida</label>
+      <label><input id="music-combat" type="checkbox" checked> Música durante o combate</label>
+      <label><input id="mp-sounds-enabled" type="checkbox" checked> Sons e locutor do multiplayer</label>
+      <label for="music-volume">Volume da música</label><input id="music-volume" type="range" min="0" max="100" value="25">
+      <div class="saves-actions">
+        <button id="music-next" type="button">Próxima faixa</button>
+        <button value="close">Voltar ao jogo</button>
+      </div>
+      <p class="env">Música multiplayer: DavidKBD</p>
+    </form>
+  </dialog>
+  <dialog id="saves-dialog" class="saves-dialog" aria-labelledby="saves-title">
+    <form method="dialog">
+      <h2 id="saves-title">Seus saves</h2>
+      <p>O progresso fica guardado neste navegador e volta sozinho na próxima visita. Para levar para outro computador ou fazer backup, exporte um arquivo <code>.zip</code> e importe-o depois.</p>
+      <p id="saves-status" role="status" aria-live="polite">Verificando…</p>
+      <div class="saves-actions">
+        <button id="saves-export" type="button">Exportar (.zip)</button>
+        <label class="file-button">Importar .zip<input id="saves-import" type="file" accept=".zip,application/zip"></label>
+        <button value="close">Fechar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <details id="diagnostics" class="diagnostics">
+    <summary>Diagnóstico</summary>
+    <p><output id="display-size">Saída: automática</output> · <output id="render-size">Renderização interna: aguardando</output></p>
+    <div id="log-console" class="terminal-log"></div>
+    <h2>Arquivos no disco</h2>
+    <ul id="files"></ul>
+  </details>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

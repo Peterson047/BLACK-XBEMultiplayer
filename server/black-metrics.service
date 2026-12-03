@@ -1,0 +1,8 @@
+# One metrics sample (server/metrics.sh); started every minute by black-metrics.timer.
+[Unit]
+Description=BLACK server metrics sample
+
+[Service]
+Type=oneshot
+User=black
+ExecStart=/opt/BLACK-Coop/server/metrics.sh

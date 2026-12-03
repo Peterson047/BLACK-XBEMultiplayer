@@ -1,0 +1,40 @@
+# LNG-00 — Reconciliação de localização e prova de link WASM64 completo
+
+- **ID / executor / data e fuso:** `LNG-00` / `worker_lng00_r1` (pesquisa: `explorer_base_r1`; auditoria: `auditor_r1`; integração/fechamento: coordenador `8c8a2a2b`) / `22–23/11/2026, America/Sao_Paulo`
+- **Base HEAD / branch / worktree:** `bf09d85` / `codex/v0.6` / `/home/peterson/.codex/worktrees/b21f/BLACK-Coop`
+- **Objetivo e critérios aceitos:** Reconciliar `src/common/translations.cpp`, `src/web/prompts_web.cpp` (stub passthrough de `app::Ui`), export `_black_web_ui_language` (`app::SetInterfaceLanguage`) e `web/build-boot.py` sem símbolos duplicados ou não resolvidos, comprovando link WASM64 ponta a ponta (`BLACK_WEB_TARGET=wasm64`, `BLACK_WEB_EXCEPTIONS=wasm`) em `BLACK_WEB_MULTIPLAYER=1` e `0`, preservando fallback inglês e troca EN/pt-BR.
+- **Arquivos reservados e alterações herdadas preservadas:**
+  - Alterados exclusivamente nesta tarefa: `src/web/prompts_web.cpp`, `web/build-boot.py`.
+  - Artefatos isolados: `out/v06/LNG-00/` e integração final em `out/v06/FINAL/`.
+  - Todos os 38 arquivos herdados (`translations.{h,cpp}`, `browser_multiplayer.cpp`, `web/i18n.mjs`, `mp_health_regen`, `discord-notify`, docs `v0.6`) preservados integralmente.
+- **O que mudou / por quê:**
+  - `src/web/prompts_web.cpp`: removidos `#include <string_view>`, `#include "common/translations.h"` e a definição duplicada passthrough `std::string app::Ui(std::string_view text, bool)`, mantendo `game::OptionsText(uint32_t)` e `input::ButtonKey(int)`.
+  - `web/build-boot.py`: adicionado `root / 'src/common/translations.cpp'` à lista incondicional `units`. Em `BLACK_WEB_MULTIPLAYER=0`, `translations.cpp` mantém `interface_language = -1` (passthrough com `BootLanguage()`); em `BLACK_WEB_MULTIPLAYER=1`, inicia em `0` (inglês base) e responde a `_black_web_ui_language(int)`.
+- **Contratos afetados e consumidores revisados:**
+  - `src/common/translations.h` / `src/common/translations.cpp` (`app::SetInterfaceLanguage`, `app::Ui`).
+  - `src/web/browser_multiplayer.cpp:172` (`extern "C" EMSCRIPTEN_KEEPALIVE void black_web_ui_language(int portuguese)`).
+  - `web/i18n.mjs`, `web/multiplayer.mjs`, `web/game-worker.mjs` (ponte página → worker → `_black_web_ui_language`).
+  - `src/game/engine/prompts.cpp`, `src/game/engine/language.cpp`, `src/web/settings.cpp`.
+- **Comandos executados / exit code / log:**
+  - Build `wasm64` isolado (`out/v06/LNG-00/`): `web/build-kernel.py`, `web/build-recomp.py` (`BLACK_WEB_EXCEPTIONS=wasm`), `web/build-boot.py` para `BLACK_WEB_MULTIPLAYER=1` (`boot-mp`) e `0` (`boot-sp`) → `EXIT=0`, 0 erros em `link.log` (apenas 1 aviso `[-Wpthreads-mem-growth]`).
+  - Build integrado final (`out/v06/FINAL/boot-mp` e `boot-sp`) após `ISO-01` e correções thread-safety → `EXIT=0`, 0 erros em `link.log`.
+  - `llvm-nm -C --defined-only`: `translations.o` define `app::SetInterfaceLanguage(bool)` e `app::Ui(...)`; `prompts_web.o` não define `app::Ui`; `browser_multiplayer.o` define `black_web_ui_language`.
+  - Node 24 (`/home/peterson/.local/share/emsdk/node/24.19.0_64bit/bin/node`) `WebAssembly.compile` + `exports`:
+    - `boot-mp`: `35995329` bytes, `97` exports, `has_ui_language=true`, `has_mp_leave=true`.
+    - `boot-sp`: `34125488` bytes, `72` exports, `has_ui_language=false`, `has_mp_leave=false`.
+  - `bash tools/pvp_dev_check.sh` → `EXIT=0` (`PVP CHECK OK (10 executables)`, incluindo `test_interface_language`).
+  - `node tests/test_interface_language.mjs` → `EXIT=0`.
+  - Navegador Chromium headless em porta efêmera (`127.0.0.1:18089`) com `BLACK_PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs node tests/test_web_language_browser.mjs` → `EXIT=0` (`Language: browser preferences, English fallback, live status, manual switching, persistence, mobile width and blocked storage passed.`).
+- **Build e hash do artefato (ou: não gerado):**
+  - `out/v06/LNG-00/boot-mp/black-boot-probe.wasm`: `bdbae51a50959206b90b8a2757a9900ea20df5db5ed194fe86b741e1dee3e0f5`
+  - `out/v06/FINAL/boot-mp/black-boot-probe.wasm`: `e067cc7ea6e97cf7f269c6c3babc0d735a5618f25b089b09bd9fac37ec8f90a3`
+  - `out/v06/FINAL/boot-mp/black-boot-probe.mjs`: `a9e4041f46fb87f4a30a9022ea504a807b801d7a44092337b2a379d4dc8459a0`
+  - `out/v06/FINAL/boot-sp/black-boot-probe.wasm`: `5de9d2f1ca91ecc5d25b9b64b6ed99b25c9b5628c5f11717156ba5f66aa24b32`
+  - `out/v06/FINAL/boot-sp/black-boot-probe.mjs`: `5260e6ac6e84db93b3487018a52ff898ec7b6e07e85b652f1c1e01c70d49bfdd`
+- **Manual: caso, passos, esperado, observado, PASS/FAIL/NAO_EXECUTADO:**
+  - `M14` (ponte externa EN/pt-BR/fallback/persistência): validado em Chromium headless via `tests/test_web_language_browser.mjs` (`PASS` automatizado); renderização ao vivo do menu ImGui F10 em WebGPU (acentuação pt-BR/cobertura completa de strings) permanece para `LNG-01` / validação humana (`NAO_EXECUTADO`).
+- **Pendências, riscos e bloqueios:**
+  - Cobertura de strings e glifos acentuados no ImGui F10 em execução WebGPU ao vivo pertencem a `LNG-01` (`LOCAL`), não a `LNG-00`.
+- **Revisão independente:** Auditoria forense (`auditor_r1`) concluiu `CLEAN` confirmando ausência de símbolos duplicados, exportação real no WASM64 e aprovação das suítes.
+- **Próximo passo exato e como reproduzir:** Executar `bash tools/pvp_dev_check.sh`, `node tests/test_interface_language.mjs` e inspecionar `out/v06/FINAL/boot-mp/link.log` + exports via Node 24. Próxima tarefa dependente: `LNG-01` (após `UI-01`).
+- **Reserva liberada/transferida por:** Coordenador (`8c8a2a2b`) após integração final e verificação.
